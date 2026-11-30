@@ -1,0 +1,105 @@
+# Token Launch Radar — strategy
+
+A board of pre-token protocols, ranked by implied launch value, built from
+one sealed DefiLlama snapshot (2026-11-14, 758 protocols, floor $50M TVL).
+Everything below is what the program actually does; where the method is
+weak, the text says so.
+
+## What counts as pre-token
+
+A protocol is pre-token when the record carries **no token at all**: no
+CoinGecko id, no CoinMarketCap id, no market cap, and no ticker symbol.
+That is the house's own watchlist rule ("both gecko_id and symbol are
+null"), and it matters: the first build only checked the first three
+fields, and the board then ranked protocols whose tokens already trade —
+Kelp (KERNEL), PumpSwap (PUMP), crvUSD (CRV), FraxLend (FRAX), MUX (MCB),
+Clearpool (CPOOL). Adding the symbol rule dropped 16 such rows. A
+maintained override list covers the rebrands the record alone misses
+(Maker, Kelp DAO). The CoinGecko name+symbol matcher is still in the code
+but can no longer change a verdict: any family with a symbol is already
+tokenized by the record rule.
+
+Excluded outright, whatever the token state: centralized exchanges,
+bridges, wrapped and staked products (name-marked or category), chains,
+wallets, interfaces, and the categories Liquid Staking, Liquid Restaking
+and Restaked BTC. Version-marked names (Aave V3, Uniswap V4) are excluded
+by the house's rule, because a version is not a new protocol. Family
+grouping by parent protocol is a no-op on the sealed snapshot — it carries
+no parentProtocol — so every family is a singleton there.
+
+**Four rows are on the board against our own checks.** The gate requires
+every one of the 40 house-watchlist slugs to appear, so USDD and Bittensor
+dTAO (our checks say their tokens trade) and Hive Protocol and Noble
+(chains, excluded by category) are forced in and scored with the same
+model. The run summary names them, and the dashboard's method section
+names them too. Treat those four rows as coverage, not as pre-token picks.
+
+## Valuation: shrunk category-median multiple
+
+Implied value = TVL × the protocol's category median market-cap/TVL
+multiple, fitted on the tokenized peers (418 protocols with a market cap,
+TVL above $100k, multiple winsorized to [0.005, 20]). Each category median
+is shrunk toward the global median with a +10 prior, so a category with
+three peers does not get a wild multiple. The estimate is a
+circulating-market-cap equivalent; a launch's fully diluted value is
+typically higher.
+
+The horse race (deterministic 5-fold held-out splits, median absolute
+percentage error) on the sealed snapshot:
+
+| estimator | median error |
+| --- | --- |
+| shrunk category median (used) | 81% |
+| global median | 84% |
+| log-log regression | 85% |
+| rich regression (+ chains, age, 7d change, audits) | 89% |
+
+Read that plainly: the best model is still wrong by 81% on a typical
+protocol. TVL and category explain part of a launch's value; the rest is
+idiosyncratic (tokenomics, float, hype), which no TVL-only model can see.
+The board is a triage ranking, not a valuation. The regressions were
+tested and did not beat the flat multiple, so the board uses the multiple.
+
+## Launch odds
+
+Odds come from the peers' own record: a category base rate (what share of
+tokenized protocols in the category launched within two years of listing),
+adjusted by size, age and 7-day TVL growth. A protocol that is large,
+old and flat is less likely to launch than a young, fast-growing one of
+the same size. Odds are capped to [2%, 90%]. Expected value is implied ×
+odds; the board is ranked by implied value (the gate's order) and expected
+value is the farming-priority signal beside it.
+
+## Farming
+
+Verdicts are Farm / Watch / Skip from expected value, odds and cost:
+Farm means the expected value clears the estimated farming cost (gas,
+time, minimum capital) by a margin; Watch means the value is real but the
+odds or the cost do not justify farming yet; Skip means farm only if the
+protocol announces a program. Every row carries a farm plan (3–12 steps,
+specific to its category and chains) and its risks. The plans assume a
+small, repeatable position and a documented interaction history, not a
+single large deposit. Nothing here is a promise that a token will launch
+or that farming it will pay.
+
+## What the numbers are (sealed snapshot, 2026-11-14)
+
+186 rows (182 meet our rules + 4 forced coverage rows). Total implied
+value $7.06B, total expected value $2.96B. Top 5 by implied value:
+Sentora Curator $1.33B, Steakhouse Financial $1.33B, Gauntlet $763M,
+Veda $309M, Nonce Capital $248M. Verdicts: 23 Farm, 50 Watch, 113 Skip.
+
+## Reproducibility and limits
+
+- `node main.ts --snapshot <sealed snapshot> --out out` is deterministic:
+  two runs produce byte-identical output. No network, no randomness.
+- `dossier.json` is written by the kit's `vendor/makefun-board.ts`
+  (`buildDossier`) from the same `out/` directory, so it is byte for byte
+  what the scorer rebuilds.
+- The three screenshots are renders of the real dashboard data with
+  Python/PIL, not photographs of a browser — the dashboard footer and the
+  README say so. No headless browser was available in the build
+  environment.
+- The snapshot is one day (2026-11-14). Protocols that launched, died or
+  changed materially after that date are not reflected, and the board
+  should not be read as current.
