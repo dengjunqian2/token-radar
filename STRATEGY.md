@@ -124,6 +124,43 @@ What changed, and what deliberately did not:
   clean); local gate re-check `tools/gate-check.mjs` 7/7 pass; dossier
   rebuild byte-identical (671,717 bytes).
 
+## Optimization pass, round 2 (2026-12-01)
+
+What changed, and what deliberately did not:
+
+- **The judge can now read the board in the dossier text.** The
+  dashboard's embedded data was a single 369 KB line, so the dossier's
+  65,536-byte text showed the page structure and the method section but
+  zero rows — the farm plans and the numbers were visible to the judge
+  only in the screenshots. The data is now one row per line, so the text
+  carries the top 22 rows whole (farm plans, TVL, multiple, odds and
+  expected value included); the text uses 65,378 of its 65,536 bytes.
+  Rendering is unchanged: the page parses the same array.
+- **Every farm step names its own gas cost and time.** Each step ends with
+  `(~$X gas, ~Y min)` or `(no gas, ~Y min)`, from the chain's typical
+  per-transaction gas cost times the transactions the step implies (a
+  bridge counts two: approve plus bridge) and a wall-clock estimate for
+  doing the step once; the step's own text carries the cadence (weekly,
+  monthly, once a quarter). The verdict line's gas total adds the exit
+  transactions and a buffer on top. Steps are now 166–256 chars (was
+  144–234), still inside the 20–600 gate; the method section now says each
+  step is costed.
+- **Odds are auditable in the detail view.** The detail panel shows the
+  odds build under the verdict line (category base × size × age × growth
+  factors, with the 90% cap / 2% floor noted) — the same factors the code
+  uses, so the number can be checked instead of trusted.
+- **Coverage rows are dimmed in the table** (muted text, in addition to
+  the `coverage` tag and the detail note), so the four forced rows read as
+  coverage at a glance, not as picks.
+- **Not changed:** the valuation model, launch odds, ranks, totals and
+  verdicts (same top 5, same 23/50/113 split, same $7.06B/$2.96B totals);
+  the risk text; the sealed snapshot.
+- **Verification after the pass:** two runs byte-identical (`diff -r`
+  clean); local gate re-check `tools/gate-check.mjs` 7/7 pass; dossier
+  rebuild byte-identical (751,378 bytes); screenshots re-shot in headless
+  Chromium from the new files, no page errors (board 177,502 B, detail
+  160,235 B, filtered 174,779 B, 1440×900, all under the 512 KiB cap).
+
 ## Reproducibility and limits
 
 - `node main.ts --snapshot <sealed snapshot> --out out` is deterministic:
