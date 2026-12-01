@@ -89,6 +89,41 @@ value $7.06B, total expected value $2.96B. Top 5 by implied value:
 Sentora Curator $1.33B, Steakhouse Financial $1.33B, Gauntlet $763M,
 Veda $309M, Nonce Capital $248M. Verdicts: 23 Farm, 50 Watch, 113 Skip.
 
+## Optimization pass (2026-12-01)
+
+What changed, and what deliberately did not:
+
+- **Screenshots are now photographs, not drawings.** The three views are
+  taken from the dashboard running in headless Chromium (Playwright +
+  Chromium Headless Shell, `tools/screenshot-browser.mjs`), from the same
+  files the dashboard ships. The old PIL renders
+  (`tools/render-screenshots.py`) are retired; the dashboard footer, the
+  README and this file now say the screenshots are browser photographs.
+  Sizes: board 176,848 B, detail 139,468 B, filtered 174,194 B
+  (1440×900, all under the 512 KiB cap), no page errors.
+- **Readability.** Zebra striping and a sticky table header, top-3 ranks
+  highlighted, stat cards with an accent top border, focus outlines on the
+  filters, a clearer detail panel (accent top border, spaced headings).
+- **The pricing is now re-derivable on the page.** The detail view shows
+  the row's category multiple (TVL × multiple = implied) beside TVL,
+  implied value, odds and expected value.
+- **Coverage rows are flagged per row.** The four forced rows (USDD,
+  Bittensor dTAO, Hive Protocol, Noble) carry a `coverage` tag in the
+  table and a note in the detail view, in addition to being named in the
+  method section; `board.json` marks them `coverage_only: true`.
+- **Method text corrected.** The Farm verdict rule in the method section
+  now states the gas condition the code enforces (about $200 or less to
+  run the plan), which the old text omitted.
+- **Not changed:** the valuation model, launch odds, ranks, totals and
+  verdicts (same top 5, same 23/50/113 split, same $7.06B/$2.96B totals);
+  the farm plan and risk text (reviewed and kept: each plan already names
+  the protocol, its chains and minimum capital, with category-specific
+  actions — rewriting them would risk the 3–12 steps / 20–600 chars gate
+  for no demonstrated gain); the sealed snapshot.
+- **Verification after the pass:** two runs byte-identical (`diff -r`
+  clean); local gate re-check `tools/gate-check.mjs` 7/7 pass; dossier
+  rebuild byte-identical (671,717 bytes).
+
 ## Reproducibility and limits
 
 - `node main.ts --snapshot <sealed snapshot> --out out` is deterministic:
@@ -96,10 +131,11 @@ Veda $309M, Nonce Capital $248M. Verdicts: 23 Farm, 50 Watch, 113 Skip.
 - `dossier.json` is written by the kit's `vendor/makefun-board.ts`
   (`buildDossier`) from the same `out/` directory, so it is byte for byte
   what the scorer rebuilds.
-- The three screenshots are renders of the real dashboard data with
-  Python/PIL, not photographs of a browser — the dashboard footer and the
-  README say so. No headless browser was available in the build
-  environment.
+- The three screenshots are photographs of the dashboard running in a
+  headless browser (Chromium, via Playwright — see the optimization pass
+  below), taken from the same files in this repository. No headless browser
+  was available in the first build, so the first screenshots were PIL
+  renders; those are retired.
 - The snapshot is one day (2026-11-14). Protocols that launched, died or
   changed materially after that date are not reflected, and the board
   should not be read as current.

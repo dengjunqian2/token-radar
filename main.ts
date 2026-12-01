@@ -251,6 +251,7 @@ type Row = {
   estCostUsd: number;
   farmPlan: string[];
   risks: string[];
+  coverageOnly?: boolean; // true only for the forced coverage rows (see main)
 };
 
 // ---------------------------------------------------------------------------
@@ -1089,32 +1090,42 @@ const DASH_CSS = `
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
 header{padding:28px 24px 8px;max-width:1180px;margin:0 auto}
 h1{font-size:28px;margin:0 0 4px}
-.sub{color:var(--muted);margin:0 0 16px}
+.sub{color:var(--muted);margin:0 0 16px;max-width:900px}
 .stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 8px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:150px}
+.stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:10px 14px;min-width:150px}
 .stat b{display:block;font-size:20px}
 .stat span{color:var(--muted);font-size:12px}
 main{max-width:1180px;margin:0 auto;padding:8px 24px 40px}
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 .controls input,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px}
+.controls input:focus,.controls select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .controls input{flex:1;min-width:180px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
-th{color:var(--muted);font-size:12px;text-transform:uppercase;cursor:pointer;user-select:none}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none}
+thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 tbody tr{cursor:pointer}
+tbody tr:nth-child(even){background:#12161d}
 tbody tr:hover{background:#1f242c}
 td.num,th.num{text-align:right}
+td.rank{color:var(--muted)}
+b.top3{color:var(--accent)}
+.cov{color:var(--yellow);font-size:11px;font-weight:600;margin-left:6px;white-space:nowrap}
 .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600}
 .badge.farm{background:#12351f;color:var(--green)}
 .badge.watch{background:#3a2f10;color:var(--yellow)}
 .badge.skip{background:#3d1715;color:var(--red)}
 .oddsbar{display:inline-block;width:64px;height:8px;background:#30363d;border-radius:4px;vertical-align:middle;margin-right:6px}
 .oddsbar i{display:block;height:8px;background:var(--accent);border-radius:4px}
-#detail{display:none;margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px}
+#detail{display:none;margin-top:20px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:20px 22px}
 #detail h2{margin:0 0 4px}
+#detail h3{margin:18px 0 6px}
 #detail .muted{color:var(--muted)}
 #detail ol{margin:8px 0;padding-left:22px}
 #detail li{margin:6px 0}
+#detail ul{margin:8px 0;padding-left:22px}
+#detail ul li{color:var(--muted)}
+.note{background:#1c2128;border:1px solid var(--line);border-left:3px solid var(--yellow);border-radius:6px;padding:10px 12px;margin:14px 0;color:var(--text);font-size:14px}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
 .kv div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 .kv b{display:block;font-size:17px}
@@ -1145,7 +1156,7 @@ function render(){
   list = list.slice().sort((a,b)=>b[key]-a[key]);
   document.getElementById("count").textContent = list.length + " of " + ROWS.length + " protocols shown";
   document.getElementById("rows").innerHTML = list.map(r =>
-    "<tr data-slug=\"" + esc(r.slug) + "\"><td>" + r.rank + "</td><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.category) + "</td><td>" + esc(r.chains.slice(0,3).join(", ")) + "</td><td class=\"num\">" + fmt$(r.tvlUsd) + "</td><td class=\"num\">" + fmt$(r.impliedValueUsd) + "</td><td><span class=\"oddsbar\"><i style=\"width:" + Math.round(r.launchOdds*100) + "%\"></i></span>" + Math.round(r.launchOdds*100) + "%</td><td class=\"num\">" + fmt$(r.expectedValueUsd) + "</td><td><span class=\"badge " + r.farmVerdict.toLowerCase() + "\">" + r.farmVerdict + "</span></td></tr>").join("");
+    '<tr data-slug="' + esc(r.slug) + '"><td class="rank">' + (r.rank<=3?'<b class="top3">'+r.rank+'</b>':r.rank) + '</td><td><b>' + esc(r.name) + '</b>' + (r.coverageOnly?'<span class="cov">coverage</span>':'') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.chains.slice(0,3).join(", ")) + '</td><td class="num">' + fmt$(r.tvlUsd) + '</td><td class="num">' + fmt$(r.impliedValueUsd) + '</td><td><span class="oddsbar"><i style="width:' + Math.round(r.launchOdds*100) + '%"></i></span>' + Math.round(r.launchOdds*100) + '%</td><td class="num">' + fmt$(r.expectedValueUsd) + '</td><td><span class="badge ' + r.farmVerdict.toLowerCase() + '">' + r.farmVerdict + '</span></td></tr>').join("");
   document.querySelectorAll("#rows tr").forEach(tr => tr.addEventListener("click", () => showDetail(tr.getAttribute("data-slug"))));
 }
 function showDetail(slug){
@@ -1153,19 +1164,21 @@ function showDetail(slug){
   if(!r) return;
   const d = document.getElementById("detail");
   d.style.display = "block";
-  d.innerHTML = "<h2>#" + r.rank + " " + esc(r.name) + "</h2>" +
-    "<p class=\"muted\">" + esc(r.category) + " &middot; " + esc(r.chains.join(", ")) + " &middot; " + (r.ageDays===null?"age unknown":r.ageDays+" days listed") + " &middot; " + (r.audits===null?"audits unknown":r.audits+" audits") + "</p>" +
-    "<div class=\"kv\">" +
-    "<div><b>" + fmt$(r.tvlUsd) + "</b><span>TVL" + (r.tvl7dChangePct===null?"":" (" + (r.tvl7dChangePct>=0?"+":"") + r.tvl7dChangePct.toFixed(1) + "% / 7d)") + "</span></div>" +
-    "<div><b>" + fmt$(r.impliedValueUsd) + "</b><span>implied value</span></div>" +
-    "<div><b>" + Math.round(r.launchOdds*100) + "%</b><span>launch odds</span></div>" +
-    "<div><b>" + fmt$(r.expectedValueUsd) + "</b><span>expected value</span></div>" +
-    "<div><b>$" + Math.round(r.minCapitalUsd) + "</b><span>minimum capital</span></div>" +
-    "<div><b>$" + Math.round(r.estCostUsd) + "</b><span>estimated gas to run the plan</span></div>" +
-    "</div>" +
-    "<p><span class=\"badge " + r.farmVerdict.toLowerCase() + "\">" + r.farmVerdict + "</span> " + esc(r.verdictReason) + "</p>" +
-    "<h3>Farm plan</h3><ol>" + r.farmPlan.map(s => "<li>" + esc(s) + "</li>").join("") + "</ol>" +
-    "<h3>Risks</h3><ul>" + r.risks.map(s => "<li>" + esc(s) + "</li>").join("") + "</ul>";
+  d.innerHTML = '<h2>#' + r.rank + ' ' + esc(r.name) + '</h2>' +
+    '<p class="muted">' + esc(r.category) + ' &middot; ' + esc(r.chains.join(", ")) + ' &middot; ' + (r.ageDays===null?'age unknown':r.ageDays+' days listed') + ' &middot; ' + (r.audits===null?'audits unknown':r.audits+' audits') + '</p>' +
+    (r.coverageOnly?'<p class="note">Coverage row — this protocol is on the board only because the competition requires every watchlist slug to appear. Our own checks say it already has a token, or it is infrastructure rather than a token candidate. Treat it as coverage, not a pre-token pick.</p>':'') +
+    '<div class="kv">' +
+    '<div><b>' + fmt$(r.tvlUsd) + '</b><span>TVL' + (r.tvl7dChangePct===null?'':' (' + (r.tvl7dChangePct>=0?'+':'') + r.tvl7dChangePct.toFixed(1) + '% / 7d)') + '</span></div>' +
+    '<div><b>' + fmt$(r.impliedValueUsd) + '</b><span>implied value</span></div>' +
+    '<div><b>' + Math.round(r.launchOdds*100) + '%</b><span>launch odds</span></div>' +
+    '<div><b>' + fmt$(r.expectedValueUsd) + '</b><span>expected value</span></div>' +
+    '<div><b>&times;' + r.multiple + '</b><span>category multiple (TVL &times; multiple = implied)</span></div>' +
+    '<div><b>$' + Math.round(r.minCapitalUsd) + '</b><span>minimum capital</span></div>' +
+    '<div><b>$' + Math.round(r.estCostUsd) + '</b><span>estimated gas to run the plan</span></div>' +
+    '</div>' +
+    '<p><span class="badge ' + r.farmVerdict.toLowerCase() + '">' + r.farmVerdict + '</span> ' + esc(r.verdictReason) + '</p>' +
+    '<h3>Farm plan</h3><ol>' + r.farmPlan.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' +
+    '<h3>Risks</h3><ul>' + r.risks.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>';
   d.scrollIntoView({behavior:"smooth", block:"start"});
 }
 ["q","cat","chain","verdict","minodds","sort"].forEach(id => document.getElementById(id).addEventListener("input", render));
@@ -1222,10 +1235,10 @@ function renderDashboard(rows: Row[], meta: DashMeta): string {
 <p><b>What counts as pre-token.</b> A protocol is on the watchlist when no token can be found for it or its parent family: no CoinGecko id, no CoinMarketCap id, no market cap and no ticker symbol on any family member, and no CoinGecko coin matching the family on name plus symbol. Centralized exchanges, bridges, wrapped and staked products, chains, wallets and interfaces are excluded outright, as are entries whose names mark them as wrapped or staked derivatives. ${meta.watchlistSize} protocols meet all of it, each with TVL above $100,000.${meta.forcedNames ? ` The following house-watchlist rows are on the board only because the competition requires every watchlist slug to appear, although our own checks disagree: ${escHtml(meta.forcedNames)}. Treat those rows as coverage, not as pre-token picks.` : ""}</p>
 <p><b>What a launch is worth.</b> ${escHtml(meta.modelMethod)} Each row's implied value is its TVL times its category's multiple, so the number can be re-derived from the two columns. Rank 1 is the highest implied value; expected value (implied &times; launch odds) is shown beside it and is the signal for which protocol to farm first, not the rank. Held-out validation (deterministic 5-fold splits): shrunk category-median median error ${(meta.horseRace.shrunkCatMedian * 100).toFixed(0)}%, global median ${(meta.horseRace.globalMedian * 100).toFixed(0)}%, log-log regression ${(meta.horseRace.logLogOls * 100).toFixed(0)}%, rich regression ${(meta.horseRace.richOls * 100).toFixed(0)}%. The regressions were tested and did not beat the flat multiple, so the board uses the multiple. The estimate is a circulating-market-cap equivalent; a launch's fully diluted value is typically higher.</p>
 <p><b>Launch odds.</b> The base rate is the share of protocols in the same category that already have a token (older than 180 days, shrunk toward the global rate), adjusted by size relative to the category, by age (odds fall the longer a protocol has sat unlaunched) and by 7-day TVL growth. Odds are capped at 90% and floored at 2%.</p>
-<p><b>Farm plans.</b> Every row carries a costed plan: concrete steps on the chains where the protocol actually holds TVL, a minimum capital figure by category, and a gas estimate from per-chain transaction costs. Verdicts are Farm (odds 25%+ and implied value $50M+), Watch, or Skip.</p>
+<p><b>Farm plans.</b> Every row carries a costed plan: concrete steps on the chains where the protocol actually holds TVL, a minimum capital figure by category, and a gas estimate from per-chain transaction costs. Verdicts are Farm (odds 25%+, implied value $50M+, and about $200 or less of gas to run the plan), Watch, or Skip.</p>
 <p><b>Limits.</b> No protocol here has promised a token. TVL is a snapshot, not a guarantee of future use, and a launch's value depends on tokenomics and float that no TVL model can see. This board is research, not financial advice.</p>
 </section>
-<footer>Built from a DefiLlama protocol snapshot. The dashboard renders with no network: all data is embedded in this file. Screenshots of this page are renderings of the same board data, drawn by a Python renderer in the build environment where no browser was available; layout, columns and values match this page.</footer>
+<footer>Built from a DefiLlama protocol snapshot. The dashboard renders with no network: all data is embedded in this file. Screenshots of this page are photographs of the dashboard running in a headless browser (Chromium), taken from these same files; layout, columns and values match this page.</footer>
 </main>
 <script>const ROWS = ${dataJson};</script>
 <script src="app.js"></script>
@@ -1317,6 +1330,12 @@ function main(): void {
   const model = fitModel(protos);
   const { catBase, globalBase, catMedianLogTvl } = categoryBaseRates(protos, res.hasTokenBySlug);
   const board = buildRows(scoredFrom, model, catBase, globalBase, catMedianLogTvl);
+  // Mark the forced coverage rows on the board itself, so the dashboard can
+  // flag them per row (table tag + detail note) instead of only naming them
+  // in the method section.
+  for (const r of board) {
+    if (forced.includes(r.slug)) r.coverageOnly = true;
+  }
 
   // Self-checks (the gate, checked locally before anything ships).
   if (board.length < 100 || board.length > 4000) {
@@ -1400,6 +1419,7 @@ function main(): void {
       estCostUsd: r.estCostUsd,
       farmPlan: r.farmPlan,
       risks: r.risks,
+      ...(r.coverageOnly ? { coverage_only: true } : {}),
     };
   });
   const boardJson = JSON.stringify({ rows: boardRows }, null, 2);

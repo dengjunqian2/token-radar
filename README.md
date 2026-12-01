@@ -49,9 +49,10 @@ node main.ts --snapshot <path-to-snapshot.json> --out out
   every family that has a symbol, so the name+symbol matcher has nothing left
   to match. The maintained override list covers the rebrand cases the record
   alone misses.
-- Screenshots are rendered without a browser by
-  `tools/render-screenshots.py` (PIL, from the same `board.json` the dashboard
-  embeds) into `screenshots/`; `main.ts` copies them into the output.
+- Screenshots are photographs of the dashboard running in headless
+  Chromium (Playwright + Chromium Headless Shell,
+  `tools/screenshot-browser.mjs`) into `screenshots/`; `main.ts` copies
+  them into the output.
 - Runtime is ~1 s; two runs on the same snapshot write identical bytes.
 
 ## Method (all of it is stated in `dossier.json` too)
@@ -116,27 +117,26 @@ $7.06B implied, $2.96B expected value. Verdicts: 23 Farm, 50 Watch,
 
 | File | Contents |
 | --- | --- |
-| `dashboard/index.html` | Board (383,800 bytes across 3 files: `index.html` + `app.css` + `app.js`): search + category/chain/verdict/odds filters, sorting, click-row detail view, methodology. No external URLs. |
+| `dashboard/index.html` | Board (385,197 bytes across 3 files: `index.html` + `app.css` + `app.js`): search + category/chain/verdict/odds filters, sorting, click-row detail view, methodology. No external URLs. |
 | `board.json` | 186 rows, sorted by implied value (rank 1..186, whole-dollar `implied_value_usd`), with farm plans and risks. |
-| `screenshots/` | `board.png`, `detail.png`, `filtered.png` (1440×900). Rendered with PIL from the real board data, not photographed from a browser — see below. |
+| `screenshots/` | `board.png`, `detail.png`, `filtered.png` (1440×900). Photographs of the dashboard in headless Chromium — see below. |
 | `dossier.json` | Written by the kit's `vendor/makefun-board.ts` (`buildDossier`) from the same `/output`, so it is byte for byte what the scorer rebuilds: method, counts, model horse race, coverage, top 10, verdict counts, file hashes, limitations, kit gaps. |
 
 ## Verification (sealed snapshot, 2026-11-14)
 
 - `node main.ts --snapshot <kit snapshot> --out out` runs in ~1 s, exit 0.
 - **Determinism:** two runs write byte-identical outputs (`diff -r` clean).
-- Independent re-check (`/tmp/gate-check.mjs`, the gate's seven rows):
+- Independent re-check (`tools/gate-check.mjs`, the gate's seven rows):
   186 rows; rank exactly 1..186; `implied_value_usd` whole dollars,
   non-increasing with rank; every farm plan 3–12 steps of 20–600 chars;
-  all 40 house-watchlist slugs covered; dashboard 3 files, 383,800 bytes
+  all 40 house-watchlist slugs covered; dashboard 3 files, 385,197 bytes
   (< 4 MiB), no `http://`/`https://`; 3 screenshots, 1440×900, ≤ 512 KiB.
 - **Dossier:** a fresh `buildDossier` run over the same `out/` produces a
   byte-identical `dossier.json` (`cmp` clean).
 - Screenshots visually checked: board, detail (Sentora Curator) and
   Farm-filtered views render cleanly in the dashboard's dark palette.
-  They are PIL renders of the real dashboard data, not browser photographs:
-  no headless browser was available in this build environment, and the
-  dashboard footer says so.
+  They are photographs of the dashboard running in headless Chromium;
+  the dashboard footer says so.
 
 ## What is still missing (before submission)
 
