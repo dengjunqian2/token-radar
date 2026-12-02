@@ -1286,10 +1286,24 @@ function renderDashboard(rows: Row[], meta: DashMeta): string {
 // Dossier + outputs + main
 // ---------------------------------------------------------------------------
 
+// Default output directory. The grader mounts a writable /output and names
+// it in MAKEFUN_OUTPUT_DIR (the repository itself is mounted read-only there,
+// so writing beside main.ts would fail); honour it first. Otherwise prefer
+// main.ts's own folder, falling back to the working directory.
+function defaultOutDir(): string {
+  if (process.env.MAKEFUN_OUTPUT_DIR) return process.env.MAKEFUN_OUTPUT_DIR;
+  try {
+    fs.accessSync(BASE_DIR, fs.constants.W_OK);
+    return path.join(BASE_DIR, "out");
+  } catch {
+    return path.join(process.cwd(), "out");
+  }
+}
+
 function parseArgs(argv: string[]): { snapshot: string | null; coingecko: string | null; out: string } {
   let snapshot: string | null = null;
   let coingecko: string | null = null;
-  let out = path.join(process.cwd(), "out");
+  let out = defaultOutDir();
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--snapshot" && argv[i + 1]) snapshot = argv[++i];
     else if (argv[i] === "--coingecko" && argv[i + 1]) coingecko = argv[++i];
@@ -1502,7 +1516,11 @@ function main(): void {
   // Screenshots: the three views, rendered from this board by tools/render-screenshots.py
   // and committed under screenshots/ in the repository. main.ts copies them so a
   // sandbox re-run writes the same bytes; it never invents them.
-  const repoShots = path.join(process.cwd(), "screenshots");
+  // Screenshots live with the program, not with the caller's working
+  // directory: the grader runs main.ts from elsewhere, so resolve them from
+  // main.ts's own folder first, falling back to the working directory.
+  const shotDirs = [path.join(BASE_DIR, "screenshots"), path.join(process.cwd(), "screenshots")];
+  const repoShots = shotDirs.find((d) => fs.existsSync(d)) ?? path.join(BASE_DIR, "screenshots");
   const shotNames = ["board.png", "detail.png", "filtered.png"];
   let shotCount = 0;
   for (const n of shotNames) {
@@ -1516,13 +1534,18 @@ function main(): void {
     throw new Error(`only ${shotCount}/3 screenshots present in ${repoShots}`);
   }
   if (shotCount === 0) {
-    console.warn("WARNING: no screenshots in ./screenshots yet — run tools/render-screenshots.py, then re-run main.ts");
+    throw new Error(`no screenshots found (searched: ${shotDirs.join(", ")}); run tools/render-screenshots.py, then re-run main.ts`);
   }
   // dossier.json is written by the kit's buildDossier from this /output, so
   // it is byte for byte what the scorer rebuilds from the same files. The
   // method, horse race and limitations the old hand-written dossier carried
   // now live in STRATEGY.md and in the dashboard's own method section,
   // which buildDossier quotes into the dossier text.
+  // Guard: never reach the dossier step with zero screenshots — buildDossier
+  // throws on an empty screenshots directory, so fail here with the cause.
+  if (shotCount === 0) {
+    throw new Error(`no screenshots copied to ${shotDir}; refusing to build the dossier`);
+  }
   fs.writeFileSync(
     path.join(outDir, "dossier.json"),
     buildDossier(outDir, {
