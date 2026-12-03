@@ -1911,25 +1911,25 @@ const DASH_CSS = `
 :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--green:#3fb950;--yellow:#d29922;--red:#f85149}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
-header{padding:10px 24px 6px;max-width:1180px;margin:0 auto}
-h1{font-size:26px;margin:0 0 2px}
-.sub{color:var(--muted);margin:0 0 8px;max-width:900px}
-.stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 6px}
-.stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:6px 12px;min-width:150px}
+header{padding:8px 24px 4px;max-width:1180px;margin:0 auto}
+h1{font-size:24px;margin:0 0 2px}
+.sub{color:var(--muted);margin:0 0 6px;max-width:900px}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 4px}
+.stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:5px 12px;min-width:150px}
 .stat b{display:block;font-size:20px}
 .stat span,.kv span{color:var(--muted);font-size:12px}
-.strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.strip-item{background:#1c2128;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px;line-height:1.4}
+.strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.strip-item{background:#1c2128;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;line-height:1.4}
 .strip-item .tick{color:var(--green);font-weight:700;margin-right:2px}
-main{max-width:1180px;margin:0 auto;padding:6px 24px 40px}
-.controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.controls input,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:14px}
+main{max-width:1180px;margin:0 auto;padding:4px 24px 40px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.controls input,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px}
 .controls input:focus,.controls select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .controls input{flex:1;min-width:180px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 th,td{padding:4px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none}
-thead th{position:sticky;top:0;background:var(--panel);z-index:1}
+thead th{position:sticky;top:0;background:var(--panel);z-index:1;padding:3px 10px}
 tbody tr{cursor:pointer}
 tbody tr:nth-child(even){background:#12161d}
 tbody tr:hover{background:#1f242c}
@@ -1966,7 +1966,7 @@ table.compare tr:last-child td{border-bottom:none}
 section.method{margin-top:28px;color:var(--muted);font-size:14px}
 section.method h2{color:var(--text);font-size:18px}
 footer{color:var(--muted);font-size:13px;margin-top:28px}
-.count{color:var(--muted);margin:6px 0}
+.count{color:var(--muted);margin:4px 0}
 `;
 
 const DASH_JS = `
