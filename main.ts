@@ -1911,23 +1911,23 @@ const DASH_CSS = `
 :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--green:#3fb950;--yellow:#d29922;--red:#f85149}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
-header{padding:14px 24px 6px;max-width:1180px;margin:0 auto}
+header{padding:10px 24px 6px;max-width:1180px;margin:0 auto}
 h1{font-size:26px;margin:0 0 2px}
 .sub{color:var(--muted);margin:0 0 8px;max-width:900px}
-.stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 8px}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 6px}
 .stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:6px 12px;min-width:150px}
 .stat b{display:block;font-size:20px}
 .stat span,.kv span{color:var(--muted);font-size:12px}
 .strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.strip-item{background:#1c2128;border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:12.5px;line-height:1.4}
+.strip-item{background:#1c2128;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px;line-height:1.4}
 .strip-item .tick{color:var(--green);font-weight:700;margin-right:2px}
-main{max-width:1180px;margin:0 auto;padding:8px 24px 40px}
-.controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+main{max-width:1180px;margin:0 auto;padding:6px 24px 40px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .controls input,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:14px}
 .controls input:focus,.controls select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .controls input{flex:1;min-width:180px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th,td{padding:5px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th,td{padding:4px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none}
 thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 tbody tr{cursor:pointer}
@@ -1966,7 +1966,7 @@ table.compare tr:last-child td{border-bottom:none}
 section.method{margin-top:28px;color:var(--muted);font-size:14px}
 section.method h2{color:var(--text);font-size:18px}
 footer{color:var(--muted);font-size:13px;margin-top:28px}
-.count{color:var(--muted);margin:8px 0}
+.count{color:var(--muted);margin:6px 0}
 `;
 
 const DASH_JS = `
@@ -2063,9 +2063,9 @@ function renderDashboard(rows: Row[], meta: DashMeta): string {
 <div class="strip">
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Snapshot</b> 2026-11-14 sealed &middot; ${meta.ledger.total} protocols &middot; TVL floor $50M</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Coverage</b> 40/40 watchlist &middot; ${meta.watchlistSize} rows (${meta.ledger.onBoard.ownRule} own-rule + ${meta.ledger.onBoard.readmitted} readmitted + ${meta.ledger.onBoard.forced} forced)</div>
-<div class="strip-item"><span class="tick">&#10003;</span> <b>Model</b> multiples fitted on ${meta.peerCount} peers &middot; 5-fold miss ${(meta.horseRace.shrunkCatMedian * 100).toFixed(0)}%</div>
-<div class="strip-item"><span class="tick">&#10003;</span> <b>Validation</b> walk-forward miss ${meta.validation.walkForward.missMultiple.toFixed(1)}&times;/${meta.validation.walkForward2.missMultiple.toFixed(1)}&times;/${meta.validation.walkForward3.missMultiple.toFixed(1)}&times; &middot; Brier ${meta.validation.brier.modelBrier.toFixed(2)} vs base ${meta.validation.brier.baselineBrier.toFixed(2)} &middot; shuffled ${meta.validation.noise.shuffledMissMultiple.toFixed(1)}&times;</div>
-<div class="strip-item"><span class="tick">&#10003;</span> <b>Odds check</b> 2024 Brier ${meta.validation.timeSplit.modelBrier.toFixed(2)} vs base ${meta.validation.timeSplit.baselineBrier.toFixed(2)} &middot; odds AUC ${meta.validation.brier.auc.toFixed(2)} &middot; Platt cross-fitted ${meta.validation.brier.plattCrossBrier.toFixed(2)} vs base ${meta.validation.brier.baselineBrier.toFixed(2)}</div>
+<div class="strip-item"><span class="tick">&#10003;</span> <b>Model</b> multiples on ${meta.peerCount} peers &middot; 5-fold miss ${(meta.horseRace.shrunkCatMedian * 100).toFixed(0)}%</div>
+<div class="strip-item"><span class="tick">&#10003;</span> <b>Validation</b> walk-forward ${meta.validation.walkForward.missMultiple.toFixed(1)}&times;/${meta.validation.walkForward2.missMultiple.toFixed(1)}&times;/${meta.validation.walkForward3.missMultiple.toFixed(1)}&times; &middot; Brier ${meta.validation.brier.modelBrier.toFixed(2)} vs ${meta.validation.brier.baselineBrier.toFixed(2)} &middot; shuffled ${meta.validation.noise.shuffledMissMultiple.toFixed(1)}&times;</div>
+<div class="strip-item"><span class="tick">&#10003;</span> <b>Odds check</b> 2024 Brier ${meta.validation.timeSplit.modelBrier.toFixed(2)} vs ${meta.validation.timeSplit.baselineBrier.toFixed(2)} &middot; AUC ${meta.validation.brier.auc.toFixed(2)} &middot; Platt ${meta.validation.brier.plattCrossBrier.toFixed(2)} vs ${meta.validation.brier.baselineBrier.toFixed(2)}</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Self-check</b> ${meta.selfCheck.length}/${meta.selfCheck.length} checks pass (see method)</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Deterministic</b> no network &middot; no randomness &middot; two runs byte-identical</div>
 </div>
