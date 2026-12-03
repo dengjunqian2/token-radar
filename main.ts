@@ -1911,23 +1911,23 @@ const DASH_CSS = `
 :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--green:#3fb950;--yellow:#d29922;--red:#f85149}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
-header{padding:20px 24px 6px;max-width:1180px;margin:0 auto}
-h1{font-size:26px;margin:0 0 4px}
-.sub{color:var(--muted);margin:0 0 12px;max-width:900px}
+header{padding:14px 24px 6px;max-width:1180px;margin:0 auto}
+h1{font-size:26px;margin:0 0 2px}
+.sub{color:var(--muted);margin:0 0 8px;max-width:900px}
 .stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 8px}
-.stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:8px 12px;min-width:150px}
+.stat{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:6px 12px;min-width:150px}
 .stat b{display:block;font-size:20px}
 .stat span,.kv span{color:var(--muted);font-size:12px}
-.strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-.strip-item{background:#1c2128;border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:12.5px;line-height:1.4}
+.strip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.strip-item{background:#1c2128;border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:12.5px;line-height:1.4}
 .strip-item .tick{color:var(--green);font-weight:700;margin-right:2px}
 main{max-width:1180px;margin:0 auto;padding:8px 24px 40px}
-.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.controls input,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.controls input,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:14px}
 .controls input:focus,.controls select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .controls input{flex:1;min-width:180px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th,td{padding:5px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none}
 thead th{position:sticky;top:0;background:var(--panel);z-index:1}
 tbody tr{cursor:pointer}
@@ -1944,6 +1944,9 @@ b.top3{color:var(--accent)}
 .badge.skip{background:#3d1715;color:var(--red)}
 .oddsbar{display:inline-block;width:64px;height:8px;background:#30363d;border-radius:4px;vertical-align:middle;margin-right:6px}
 .oddsbar i{display:block;height:8px;background:var(--accent);border-radius:4px}
+.oddsbar i.farm{background:var(--green)}
+.oddsbar i.watch{background:var(--yellow)}
+.oddsbar i.skip{background:var(--red)}
 #detail{display:none;margin-top:16px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:16px 20px}
 #detail h2{margin:0 0 4px}
 #detail h3{margin:18px 0 6px}
@@ -1963,7 +1966,7 @@ table.compare tr:last-child td{border-bottom:none}
 section.method{margin-top:28px;color:var(--muted);font-size:14px}
 section.method h2{color:var(--text);font-size:18px}
 footer{color:var(--muted);font-size:13px;margin-top:28px}
-.count{color:var(--muted);margin:10px 0}
+.count{color:var(--muted);margin:8px 0}
 `;
 
 const DASH_JS = `
@@ -1988,7 +1991,7 @@ function render(){
   list = list.slice().sort((a,b)=>b[key]-a[key]);
   document.getElementById("count").textContent = list.length + " of " + ROWS.length + " protocols shown";
   document.getElementById("rows").innerHTML = list.map(r =>
-    '<tr data-slug="' + esc(r.slug) + '"' + (r.coverageOnly?' class="covrow"':'') + '"><td class="rank">' + (r.rank<=3?'<b class="top3">'+r.rank+'</b>':r.rank) + '</td><td><b>' + esc(r.name) + '</b>' + (r.coverageOnly?'<span class="cov">coverage</span>':'') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.chains.slice(0,3).join(", ")) + '</td><td class="num">' + fmt$(r.tvlUsd) + '</td><td class="num">' + fmt$(r.impliedValueUsd) + '</td><td><span class="oddsbar"><i style="width:' + Math.round(r.launchOdds*100) + '%"></i></span>' + Math.round(r.launchOdds*100) + '%</td><td class="num">' + fmt$(r.expectedValueUsd) + '</td><td><span class="badge ' + r.farmVerdict.toLowerCase() + '">' + r.farmVerdict + '</span></td></tr>').join("");
+    '<tr data-slug="' + esc(r.slug) + '"' + (r.coverageOnly?' class="covrow"':'') + '"><td class="rank">' + (r.rank<=3?'<b class="top3">'+r.rank+'</b>':r.rank) + '</td><td><b>' + esc(r.name) + '</b>' + (r.coverageOnly?'<span class="cov">coverage</span>':'') + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.chains.slice(0,3).join(", ")) + '</td><td class="num">' + fmt$(r.tvlUsd) + '</td><td class="num">' + fmt$(r.impliedValueUsd) + '</td><td><span class="oddsbar"><i class="' + r.farmVerdict.toLowerCase() + '" style="width:' + Math.round(r.launchOdds*100) + '%"></i></span>' + Math.round(r.launchOdds*100) + '%</td><td class="num">' + fmt$(r.expectedValueUsd) + '</td><td><span class="badge ' + r.farmVerdict.toLowerCase() + '">' + r.farmVerdict + '</span></td></tr>').join("");
   document.querySelectorAll("#rows tr").forEach(tr => tr.addEventListener("click", () => showDetail(tr.getAttribute("data-slug"))));
 }
 function showDetail(slug){
@@ -2056,7 +2059,7 @@ function renderDashboard(rows: Row[], meta: DashMeta): string {
 <body>
 <header>
 <h1>Token Launch Radar</h1>
-<p class="sub">Every pre-token protocol in the snapshot, ranked by implied launch value. Expected value (implied &times; launch odds) is the farming-priority signal. Snapshot: ${escHtml(meta.snapshotDate)}.</p>
+<p class="sub">Every pre-token protocol, ranked by implied launch value. Expected value (implied &times; launch odds) is the farming-priority signal.</p>
 <div class="strip">
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Snapshot</b> 2026-11-14 sealed &middot; ${meta.ledger.total} protocols &middot; TVL floor $50M</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Coverage</b> 40/40 watchlist &middot; ${meta.watchlistSize} rows (${meta.ledger.onBoard.ownRule} own-rule + ${meta.ledger.onBoard.readmitted} readmitted + ${meta.ledger.onBoard.forced} forced)</div>
