@@ -1927,7 +1927,7 @@ main{max-width:1180px;margin:0 auto;padding:4px 24px 40px}
 .controls input:focus,.controls select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .controls input{flex:1;min-width:180px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th,td{padding:4px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th,td{padding:3px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none}
 thead th{position:sticky;top:0;background:var(--panel);z-index:1;padding:3px 10px}
 tbody tr{cursor:pointer}
@@ -1960,7 +1960,7 @@ table.compare{width:100%;border-collapse:collapse;background:var(--bg);border:1p
 table.compare td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:normal;font-size:14px}
 table.compare td:first-child{color:var(--muted);width:220px}
 table.compare tr:last-child td{border-bottom:none}
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+.kv{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
 .kv div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
 .kv b{display:block;font-size:17px}
 section.method{margin-top:28px;color:var(--muted);font-size:14px}
