@@ -61,9 +61,9 @@ node main.ts --snapshot <path-to-snapshot.json> --out out
 its category is not in the excluded set (CEX, bridges, liquid staking,
 liquid restaking, restaked BTC, chains, wallets, NFT marketplaces, gaming,
 launchpads, aggregators, …); its name is not a wrapped/staked derivative
-(`wstETH`, `wBTC`, …) or version-marked (`Aave V3`). **186 rows** on the
-sealed 2026-11-14 snapshot (182 meet our rules + 4 forced in for gate
-coverage: USDD, Bittensor dTAO, Hive Protocol, Noble — see below).
+(`wstETH`, `wBTC`, …) or version-marked (`Aave V3`). **198 rows** on the
+sealed 2026-11-14 snapshot (182 meet our rules + 12 readmitted + 4 forced
+in for gate coverage: USDD, Bittensor dTAO, Hive Protocol, Noble — see below).
 
 **Token resolution (family level).** A protocol counts as tokenized when it,
 or any member of its `parentProtocol` family, has a `gecko_id`, `cmcId`,
@@ -96,9 +96,11 @@ Onchain Capital Allocator 0.20, Lending 0.17. The figure is a
 circulating-market-cap equivalent; fully diluted value is typically higher.
 
 **Launch odds.** Category base rate (tokenized share among protocols older
-than 180 days, shrunk) adjusted by size vs the category median, age (odds
-fall the longer a protocol sits unlaunched) and 7-day TVL growth; capped
-[0.02, 0.90]. Ranking key: **implied value** (the gate's order). Expected
+than 180 days, shrunk) adjusted by size vs the category median and
+7-day TVL growth; capped [0.02, 0.90]. (An age factor — odds falling
+the longer a protocol sat unlaunched — was tested and removed in v3:
+on the retrospective set it hurt ranking, AUC 0.575 to 0.647, and
+calibration, Brier 0.254 to 0.188.) Ranking key: **implied value** (the gate's order). Expected
 value = implied value × odds, shown beside the rank, is the signal for
 which protocol to farm first.
 
@@ -108,17 +110,17 @@ verdict (Farm: odds ≥ 25% + implied ≥ $50M + cost ≤ $200; Watch: odds ≥ 
 + implied ≥ $10M) and risks.
 
 **Top of the board** (sealed 2026-11-14 snapshot): Sentora Curator
-(implied $1.33B, exp $498M), Steakhouse Financial ($1.33B, $423M), Gauntlet
-($763M, $238M), Veda ($309M, $141M), Nonce Capital ($248M, $96M). Totals:
-$7.06B implied, $2.96B expected value. Verdicts: 23 Farm, 50 Watch,
-113 Skip.
+(implied $1.33B, exp $498M), Steakhouse Financial ($1.33B, $497M), Gauntlet
+($763M, $280M), Veda ($309M, $165M), Nonce Capital ($248M, $83M). Totals:
+$7.30B implied, $3.37B expected value. Verdicts: 25 Farm, 51 Watch,
+122 Skip.
 
 ## Outputs
 
 | File | Contents |
 | --- | --- |
-| `dashboard/index.html` | Board (385,197 bytes across 3 files: `index.html` + `app.css` + `app.js`): search + category/chain/verdict/odds filters, sorting, click-row detail view, methodology. No external URLs. |
-| `board.json` | 186 rows, sorted by implied value (rank 1..186, whole-dollar `implied_value_usd`), with farm plans and risks. |
+| `dashboard/index.html` | Board (656,069 bytes across 4 files: `index.html` + `app.css` + `app.js` + `00-brief.md`): search + category/chain/verdict/odds filters, sorting, click-row detail view, methodology. No external URLs. |
+| `board.json` | 198 rows, sorted by implied value (rank 1..198, whole-dollar `implied_value_usd`), with farm plans and risks. |
 | `screenshots/` | `board.png`, `detail.png`, `filtered.png` (1440×900). Photographs of the dashboard in headless Chromium — see below. |
 | `dossier.json` | Written by the kit's `vendor/makefun-board.ts` (`buildDossier`) from the same `/output`, so it is byte for byte what the scorer rebuilds: method, counts, model horse race, coverage, top 10, verdict counts, file hashes, limitations, kit gaps. |
 
@@ -127,9 +129,9 @@ $7.06B implied, $2.96B expected value. Verdicts: 23 Farm, 50 Watch,
 - `node main.ts --snapshot <kit snapshot> --out out` runs in ~1 s, exit 0.
 - **Determinism:** two runs write byte-identical outputs (`diff -r` clean).
 - Independent re-check (`tools/gate-check.mjs`, the gate's seven rows):
-  186 rows; rank exactly 1..186; `implied_value_usd` whole dollars,
+  198 rows; rank exactly 1..198; `implied_value_usd` whole dollars,
   non-increasing with rank; every farm plan 3–12 steps of 20–600 chars;
-  all 40 house-watchlist slugs covered; dashboard 3 files, 385,197 bytes
+  all 40 house-watchlist slugs covered; dashboard 4 files, 656,069 bytes
   (< 4 MiB), no `http://`/`https://`; 3 screenshots, 1440×900, ≤ 512 KiB.
 - **Dossier:** a fresh `buildDossier` run over the same `out/` produces a
   byte-identical `dossier.json` (`cmp` clean).

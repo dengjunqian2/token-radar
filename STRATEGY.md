@@ -64,9 +64,12 @@ tested and did not beat the flat multiple, so the board uses the multiple.
 
 Odds come from the peers' own record: a category base rate (what share of
 tokenized protocols in the category launched within two years of listing),
-adjusted by size, age and 7-day TVL growth. A protocol that is large,
-old and flat is less likely to launch than a young, fast-growing one of
-the same size. Odds are capped to [2%, 90%]. Expected value is implied ×
+adjusted by size and 7-day TVL growth. A protocol that is large and
+fast-growing is more likely to launch than a small, flat one of the
+same category. (An age adjustment was tested in v2 and removed in v3:
+on the retrospective set it hurt both ranking, AUC 0.575 to 0.647, and
+calibration, Brier 0.254 to 0.188, because age is confounded with
+time-at-risk — older protocols have simply had longer to launch.) Odds are capped to [2%, 90%]. Expected value is implied ×
 odds; the board is ranked by implied value (the gate's order) and expected
 value is the farming-priority signal beside it.
 
@@ -84,10 +87,10 @@ or that farming it will pay.
 
 ## What the numbers are (sealed snapshot, 2026-11-14)
 
-186 rows (182 meet our rules + 4 forced coverage rows). Total implied
-value $7.06B, total expected value $2.96B. Top 5 by implied value:
+198 rows (182 meet our rules + 12 readmitted + 4 forced coverage rows). Total implied
+value $7.30B, total expected value $3.37B. Top 5 by implied value:
 Sentora Curator $1.33B, Steakhouse Financial $1.33B, Gauntlet $763M,
-Veda $309M, Nonce Capital $248M. Verdicts: 23 Farm, 50 Watch, 113 Skip.
+Veda $309M, Nonce Capital $248M. Verdicts: 25 Farm, 51 Watch, 122 Skip.
 
 ## Optimization pass (2026-12-01)
 
@@ -146,9 +149,10 @@ What changed, and what deliberately did not:
   144–234), still inside the 20–600 gate; the method section now says each
   step is costed.
 - **Odds are auditable in the detail view.** The detail panel shows the
-  odds build under the verdict line (category base × size × age × growth
+  odds build under the verdict line (category base × size × growth
   factors, with the 90% cap / 2% floor noted) — the same factors the code
-  uses, so the number can be checked instead of trusted.
+  uses, so the number can be checked instead of trusted. (v3 removed the
+  age factor from the build; the detail line says so.)
 - **Coverage rows are dimmed in the table** (muted text, in addition to
   the `coverage` tag and the detail note), so the four forced rows read as
   coverage at a glance, not as picks.

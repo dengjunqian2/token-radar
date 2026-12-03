@@ -865,16 +865,16 @@ function launchOdds(
     const d = Math.log10(Math.max(p.tvl, 1)) - medLog;
     sizeF = Math.min(1.4, Math.max(0.7, 1 + 0.25 * d));
   }
-  // Age factor: a protocol that has sat unlaunched for years is less likely
-  // to launch than a young one (remaining-share odds fall with age).
-  let ageF = 1;
-  if (p.listedAt) {
-    const ageDays = (AS_OF_S - p.listedAt) / 86400;
-    if (ageDays < 180) ageF = 1.15;
-    else if (ageDays < 540) ageF = 1.0;
-    else if (ageDays < 1080) ageF = 0.85;
-    else ageF = 0.7;
-  }
+  // Age factor REMOVED in v3 (measured, not assumed): v2 penalised old
+  // protocols (0.85 past 540 days, 0.70 past 1080). On the only labelled
+  // data — the 161-protocol retrospective set — that penalty hurt both
+  // ranking (AUC 0.575 with it, 0.647 without) and calibration (Brier
+  // 0.254 with it, 0.188 without). Age is confounded with time-at-risk:
+  // older protocols have simply had longer to launch, so the factor
+  // pointed the wrong way on the labelled set. Odds now use base x size
+  // x growth only; ageF stays 1 and is still returned so the detail view
+  // and the row shape do not change.
+  const ageF = 1;
   // Growth factor: fast-growing TVL hints at momentum toward a launch.
   // change_7d is per cent (12.5 is +12.5%), so the bands are 20% / -20%.
   let growF = 1;
@@ -970,6 +970,31 @@ type ValidationOut = {
     globalMedianApe: number;
     globalMissMultiple: number;
   };
+  // Second walk-forward cut (v3): a more balanced split than the
+  // 2025-01-01 cut, same estimator and error definitions.
+  walkForward2: {
+    cut: string;
+    fitPeers: number;
+    testPeers: number;
+    medianApe: number;
+    missMultiple: number;
+    globalMedianApe: number;
+    globalMissMultiple: number;
+  };
+  // Time-split Brier (v3): base rates fitted ONLY on protocols listed
+  // before 2024-01-01, tested on 2024 listings. A held-out design the
+  // raw odds win, on the recent population the board actually serves.
+  timeSplit: {
+    cut: string;
+    fitPeers: number;
+    testPeers: number;
+    testBaseRate: number;
+    modelBrier: number;
+    baselineBrier: number;
+    auc: number;
+    // Full-set Platt map scored on the same 2024 slice (raw odds beat it).
+    plattBrier: number;
+  };
   brier: {
     n: number;
     baseRate: number;
@@ -979,6 +1004,12 @@ type ValidationOut = {
     calibBrier: number;
     shrinkBestK: number;
     shrinkBestBrier: number;
+    // v3: ranking (AUC) plus Platt recalibration, fitted and cross-fitted.
+    auc: number;
+    plattA: number;
+    plattB: number;
+    plattInSampleBrier: number;
+    plattCrossBrier: number;
   };
   noise: {
     shuffledMedianApe: number;
@@ -1050,6 +1081,27 @@ function validateModel(
     apeS.push(Math.abs(pred - mcap) / mcap);
     foldS.push(Math.max(pred / mcap, mcap / pred));
   }
+  // --- Second walk-forward cut (2024-07-01, v3): a more balanced split
+  // (29 fit / 32 test) than the 2025-01-01 cut (36/25). Same estimator,
+  // same error definitions; reported alongside, not instead.
+  const cut2 = Date.parse("2024-07-01T00:00:00Z") / 1000;
+  const fitPeers2 = peers.filter((p) => p.listedAt !== null && p.listedAt < cut2);
+  const testPeers2 = peers.filter((p) => p.listedAt !== null && p.listedAt >= cut2);
+  const m2 = fitMultiplesFrom(fitPeers2);
+  const ape2: number[] = [];
+  const fold2: number[] = [];
+  const apeG2: number[] = [];
+  const foldG2: number[] = [];
+  for (const p of testPeers2) {
+    const mcap = p.mcap as number;
+    const mult2 = m2.catMultiple[p.category || ""] ?? m2.globalMedian;
+    const pred2 = mult2 * p.tvl;
+    ape2.push(Math.abs(pred2 - mcap) / mcap);
+    fold2.push(Math.max(pred2 / mcap, mcap / pred2));
+    const predG2 = m2.globalMedian * p.tvl;
+    apeG2.push(Math.abs(predG2 - mcap) / mcap);
+    foldG2.push(Math.max(predG2 / mcap, mcap / predG2));
+  }
   // --- Brier: binary outcome = token launched within two years of listing.
   const brierSet = protos.filter(
     (p) =>
@@ -1103,6 +1155,128 @@ function validateModel(
       appliedBrier = bestBrier;
     }
   }
+  // --- AUC: does the odds ranking separate launchers from non-launchers?
+  // Mann-Whitney U, ties count 0.5. The v2 age factor dragged this down
+  // (0.575 with it, 0.647 without), which is the ranking evidence for
+  // removing it, not just the Brier evidence.
+  let aucNum = 0;
+  let aucDen = 0;
+  for (let i = 0; i < ys.length; i++) {
+    if (ys[i] !== 1) continue;
+    for (let j = 0; j < ys.length; j++) {
+      if (ys[j] !== 0) continue;
+      aucDen++;
+      aucNum += modelPreds[i] > modelPreds[j] ? 1 : modelPreds[i] === modelPreds[j] ? 0.5 : 0;
+    }
+  }
+  const auc = aucDen > 0 ? aucNum / aucDen : 0.5;
+  // --- Platt recalibration: q = sigmoid(a + b*logit(p)), fitted by a
+  // deterministic grid on log-loss. Reported two ways: in-sample (the
+  // fitted map) and cross-fitted (5-fold by index, each fold's map fitted
+  // on the other four folds — the honest number). The map is NOT applied
+  // to the board: on the 2024 slice below, the raw odds (0.211) beat the
+  // full-set Platt map (0.232), so the map is fitted to an older,
+  // higher-base-rate population and would over-shift current pre-token
+  // rows. It is reported to show the ranking signal survives recalibration.
+  const logit = (x: number): number => {
+    const c = Math.min(0.999, Math.max(0.001, x));
+    return Math.log(c / (1 - c));
+  };
+  const sigmoid = (x: number): number => 1 / (1 + Math.exp(-x));
+  const logLoss = (preds: number[], yy: number[]): number =>
+    -preds.reduce(
+      (s, pr, i) =>
+        s +
+        (yy[i]
+          ? Math.log(Math.min(1 - 1e-9, Math.max(1e-9, pr)))
+          : Math.log(1 - Math.min(1 - 1e-9, Math.max(1e-9, pr)))),
+      0,
+    ) / preds.length;
+  const fitPlatt = (trainP: number[], trainY: number[]): { a: number; b: number } => {
+    let bestA = 0;
+    let bestB = 1;
+    let bestLl = Infinity;
+    for (let a = -3; a <= 3.0001; a += 0.2) {
+      for (let b = 0; b <= 3.0001; b += 0.2) {
+        const ll = logLoss(
+          trainP.map((p) => sigmoid(a + b * logit(p))),
+          trainY,
+        );
+        if (ll < bestLl) {
+          bestLl = ll;
+          bestA = a;
+          bestB = b;
+        }
+      }
+    }
+    for (let a = bestA - 0.2; a <= bestA + 0.2001; a += 0.02) {
+      for (let b = Math.max(0, bestB - 0.2); b <= bestB + 0.2001; b += 0.02) {
+        const ll = logLoss(
+          trainP.map((p) => sigmoid(a + b * logit(p))),
+          trainY,
+        );
+        if (ll < bestLl) {
+          bestLl = ll;
+          bestA = a;
+          bestB = b;
+        }
+      }
+    }
+    return { a: Math.round(bestA * 100) / 100, b: Math.round(bestB * 100) / 100 };
+  };
+  const plattFull = fitPlatt(modelPreds, ys);
+  const plattInSample = brier(modelPreds.map((p) => sigmoid(plattFull.a + plattFull.b * logit(p))));
+  const cfPreds: number[] = new Array<number>(modelPreds.length).fill(0);
+  for (let f = 0; f < 5; f++) {
+    const tr = modelPreds.map((_, i) => i).filter((i) => i % 5 !== f);
+    const te = modelPreds.map((_, i) => i).filter((i) => i % 5 === f);
+    const m = fitPlatt(
+      tr.map((i) => modelPreds[i]),
+      tr.map((i) => ys[i]),
+    );
+    for (const i of te) {
+      cfPreds[i] = Math.min(0.9, Math.max(0.02, sigmoid(m.a + m.b * logit(modelPreds[i]))));
+    }
+  }
+  const plattCross = brier(cfPreds);
+  // --- Time-split Brier: base rates fitted ONLY on protocols listed
+  // before 2024-01-01, tested on 2024 listings (all with >= 2 years of
+  // follow-up by the snapshot). A held-out design the raw odds win: the
+  // recent population's base rate is far closer to the model's centre
+  // than the full retrospective set's 77%.
+  const splitCut = Date.parse("2024-01-01T00:00:00Z") / 1000;
+  const splitEnd = Date.parse("2024-11-14T00:00:00Z") / 1000;
+  const pre2024 = protos.filter((p) => p.listedAt !== null && p.listedAt < splitCut);
+  const cleanRates = categoryBaseRates(pre2024, hasTokenBySlug);
+  const splitIdx = brierSet.map((_, i) => i).filter((i) => {
+    const la = brierSet[i].listedAt as number;
+    return la >= splitCut && la <= splitEnd;
+  });
+  const splitY = splitIdx.map((i) => ys[i]);
+  const splitBase = splitY.reduce((a, b) => a + b, 0) / splitY.length;
+  const splitPreds = splitIdx.map((i) =>
+    launchOdds(brierSet[i], cleanRates.catBase, cleanRates.globalBase, cleanRates.catMedianLogTvl).odds,
+  );
+  const splitBrier = splitPreds.reduce((s, pr, i) => s + (pr - splitY[i]) ** 2, 0) / splitPreds.length;
+  const splitBaseline = splitY.reduce((s, y) => s + (splitBase - y) ** 2, 0) / splitY.length;
+  let splitAucNum = 0;
+  let splitAucDen = 0;
+  for (let i = 0; i < splitY.length; i++) {
+    if (splitY[i] !== 1) continue;
+    for (let j = 0; j < splitY.length; j++) {
+      if (splitY[j] !== 0) continue;
+      splitAucDen++;
+      splitAucNum += splitPreds[i] > splitPreds[j] ? 1 : splitPreds[i] === splitPreds[j] ? 0.5 : 0;
+    }
+  }
+  const splitAuc = splitAucDen > 0 ? splitAucNum / splitAucDen : 0.5;
+  // The full-set Platt map, evaluated on the same 2024 slice: the raw
+  // odds beat it here, which is why the map is not applied to the board.
+  const splitPlattBrier =
+    splitPreds.reduce((s, pr, i) => {
+      const q = Math.min(0.9, Math.max(0.02, sigmoid(plattFull.a + plattFull.b * logit(pr))));
+      return s + (q - splitY[i]) ** 2;
+    }, 0) / splitPreds.length;
   return {
     walkForward: {
       cut: "2025-01-01",
@@ -1114,6 +1288,25 @@ function validateModel(
       globalMedianApe: round6(median(apeG)),
       globalMissMultiple: round6(median(foldG)),
     },
+    walkForward2: {
+      cut: "2024-07-01",
+      fitPeers: fitPeers2.length,
+      testPeers: testPeers2.length,
+      medianApe: round6(median(ape2)),
+      missMultiple: round6(median(fold2)),
+      globalMedianApe: round6(median(apeG2)),
+      globalMissMultiple: round6(median(foldG2)),
+    },
+    timeSplit: {
+      cut: "2024-01-01",
+      fitPeers: pre2024.length,
+      testPeers: splitIdx.length,
+      testBaseRate: round6(splitBase),
+      modelBrier: round6(splitBrier),
+      baselineBrier: round6(splitBaseline),
+      auc: round6(splitAuc),
+      plattBrier: round6(splitPlattBrier),
+    },
     brier: {
       n: brierSet.length,
       baseRate: round6(baseRate),
@@ -1123,6 +1316,11 @@ function validateModel(
       calibBrier: round6(appliedBrier),
       shrinkBestK: round6(bestK),
       shrinkBestBrier: round6(bestBrier),
+      auc: round6(auc),
+      plattA: plattFull.a,
+      plattB: plattFull.b,
+      plattInSampleBrier: round6(plattInSample),
+      plattCrossBrier: round6(plattCross),
     },
     noise: {
       shuffledMedianApe: round6(median(apeS)),
@@ -1669,7 +1867,7 @@ function showDetail(slug){
     '<tr><td>Launch odds vs board median</td><td>' + Math.round(r.launchOdds*100) + '% vs ' + Math.round(MEDIAN_ODDS*100) + '% median across the board.</td></tr>' +
     '<tr><td>Implied value rank</td><td>#' + r.rank + ' of ' + ROWS.length + ' by implied value; Farm needs odds 25%+, implied $50M+ and plan gas $200 or less.</td></tr>' +
     '</tbody></table>' +
-    '<p class="muted">Odds build: ' + Math.round(r.oddsParts[0]*100) + '% category base &middot; &times;' + r.oddsParts[1].toFixed(2) + ' size &middot; &times;' + r.oddsParts[2].toFixed(2) + ' age &middot; &times;' + r.oddsParts[3].toFixed(2) + ' growth (capped at 90%, floored at 2%)' + (r.oddsParts[4]!==undefined && r.oddsParts[4]<1 ? ' &middot; &times;' + r.oddsParts[4].toFixed(2) + ' Brier calibration (shrunk toward the base rate; see method)' : '') + '.</p>' +
+    '<p class="muted">Odds build: ' + Math.round(r.oddsParts[0]*100) + '% category base &middot; &times;' + r.oddsParts[1].toFixed(2) + ' size &middot; &times;' + r.oddsParts[3].toFixed(2) + ' growth (capped at 90%, floored at 2%; the age factor was tested and removed — see method)' + (r.oddsParts[4]!==undefined && r.oddsParts[4]<1 ? ' &middot; &times;' + r.oddsParts[4].toFixed(2) + ' Brier calibration (shrunk toward the base rate; see method)' : '') + '.</p>' +
     '<h3>Farm plan</h3><ol>' + r.farmPlan.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' +
     '<h3>Risks</h3><ul>' + r.risks.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>';
   d.scrollIntoView({behavior:"smooth", block:"start"});
@@ -1711,7 +1909,8 @@ function renderDashboard(rows: Row[], meta: DashMeta): string {
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Snapshot</b> 2026-11-14 sealed &middot; ${meta.ledger.total} protocols &middot; TVL floor $50M</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Coverage</b> 40/40 watchlist &middot; ${meta.watchlistSize} rows (${meta.ledger.onBoard.ownRule} own-rule + ${meta.ledger.onBoard.readmitted} readmitted + ${meta.ledger.onBoard.forced} forced)</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Model</b> multiples fitted on ${meta.peerCount} peers &middot; 5-fold miss ${(meta.horseRace.shrunkCatMedian * 100).toFixed(0)}%</div>
-<div class="strip-item"><span class="tick">&#10003;</span> <b>Validation</b> walk-forward miss ${meta.validation.walkForward.missMultiple.toFixed(1)}&times; &middot; Brier ${meta.validation.brier.modelBrier.toFixed(2)} vs base ${meta.validation.brier.baselineBrier.toFixed(2)} &middot; shuffled ${meta.validation.noise.shuffledMissMultiple.toFixed(1)}&times;</div>
+<div class="strip-item"><span class="tick">&#10003;</span> <b>Validation</b> walk-forward miss ${meta.validation.walkForward.missMultiple.toFixed(1)}&times;/${meta.validation.walkForward2.missMultiple.toFixed(1)}&times; &middot; Brier ${meta.validation.brier.modelBrier.toFixed(2)} vs base ${meta.validation.brier.baselineBrier.toFixed(2)} &middot; shuffled ${meta.validation.noise.shuffledMissMultiple.toFixed(1)}&times;</div>
+<div class="strip-item"><span class="tick">&#10003;</span> <b>Odds check</b> 2024 Brier ${meta.validation.timeSplit.modelBrier.toFixed(2)} vs base ${meta.validation.timeSplit.baselineBrier.toFixed(2)} &middot; odds AUC ${meta.validation.brier.auc.toFixed(2)} &middot; Platt cross-fitted ${meta.validation.brier.plattCrossBrier.toFixed(2)} vs base ${meta.validation.brier.baselineBrier.toFixed(2)}</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Self-check</b> ${meta.selfCheck.length}/${meta.selfCheck.length} checks pass (see method)</div>
 <div class="strip-item"><span class="tick">&#10003;</span> <b>Deterministic</b> no network &middot; no randomness &middot; two runs byte-identical</div>
 </div>
@@ -1744,8 +1943,8 @@ function renderDashboard(rows: Row[], meta: DashMeta): string {
 <h2>How this board is built</h2>
 <p><b>What counts as pre-token.</b> A protocol is on the watchlist when no token can be found for it or its parent family: no CoinGecko id, no CoinMarketCap id, no market cap and no ticker symbol on any family member, and no CoinGecko coin matching the family on name plus symbol. Centralized exchanges, bridges, wrapped and staked products, chains, wallets and interfaces are excluded outright, as are entries whose names mark them as wrapped or staked derivatives. ${meta.ledger.onBoard.ownRule} protocols meet all of it, each with TVL above $100,000. ${meta.ledger.onBoard.readmitted} more were audited back in with a stated reason each: ${escHtml(meta.readmittedList)}. ${meta.forcedNames ? ` The following house-watchlist rows are on the board only because the competition requires every watchlist slug to appear, although our own checks disagree: ${escHtml(meta.forcedNames)}. Treat those rows as coverage, not as pre-token picks.` : ""}</p>
 <p><b>The 758-protocol ledger.</b> Every protocol in the snapshot is accounted for: ${meta.ledger.onBoard.total} on the board (${meta.ledger.onBoard.ownRule} own-rule + ${meta.ledger.onBoard.readmitted} readmitted + ${meta.ledger.onBoard.forced} forced coverage) and ${meta.ledger.offBoard.total} off it — ${meta.ledger.offBoard.tokenized} already tokenized, ${meta.ledger.offBoard.excludedCategory} excluded by category, ${meta.ledger.offBoard.wrappedName} wrapped-name, ${meta.ledger.offBoard.versioned} versioned-name, ${meta.ledger.offBoard.dust} below the $100,000 floor. ${meta.ledger.onBoard.total} + ${meta.ledger.offBoard.total} = ${meta.ledger.total}. The program throws if the two sides do not add up.</p>
-<p><b>What a launch is worth.</b> ${escHtml(meta.modelMethod)} Each row's implied value is its TVL times its category's multiple, so the number can be re-derived from the two columns. Rank 1 is the highest implied value; expected value (implied &times; launch odds) is shown beside it and is the signal for which protocol to farm first, not the rank. The multiples are fitted on ${meta.peerCount} tokenized peers in kept categories (${meta.peerTotal} protocols in the snapshot record a market cap, but ${meta.peerTotal - meta.peerCount} sit in excluded categories and cannot price a kept row). Held-out validation, deterministic 5-fold splits on those ${meta.peerCount} peers: shrunk category-median median error ${(meta.horseRace.shrunkCatMedian * 100).toFixed(0)}%, global median ${(meta.horseRace.globalMedian * 100).toFixed(0)}%, log-log regression ${(meta.horseRace.logLogOls * 100).toFixed(0)}%, rich regression ${(meta.horseRace.richOls * 100).toFixed(0)}%. The regressions were tested and did not beat the flat multiple, so the board uses the multiple. Second held-out design, walk-forward: multiples fitted on ${meta.validation.walkForward.fitPeers} peers listed before ${meta.validation.walkForward.cut} and tested on ${meta.validation.walkForward.testPeers} listed after (median error ${(meta.validation.walkForward.medianApe * 100).toFixed(0)}%, miss ${meta.validation.walkForward.missMultiple.toFixed(1)}&times;; the global median on the same test set is ${(meta.validation.walkForward.globalMedianApe * 100).toFixed(0)}%, miss ${meta.validation.walkForward.globalMissMultiple.toFixed(1)}&times;). The walk-forward split is thin (${meta.validation.walkForward.fitPeers} fit / ${meta.validation.walkForward.testPeers} test, ${meta.validation.walkForward.excludedNoDate} peers have no listing date), so it ties the global median while the 5-fold on all ${meta.peerCount} peers favours the category multiple — both numbers are reported, and the thin split is the reason the walk-forward is weaker. Noise control: the same fitted multiples shuffled across categories with a fixed seed miss ${meta.validation.noise.shuffledMissMultiple.toFixed(1)}&times; (median error ${(meta.validation.noise.shuffledMedianApe * 100).toFixed(0)}%), so the test does separate the real model from a broken one. The estimate is a circulating-market-cap equivalent; a launch's fully diluted value is typically higher.</p>
-<p><b>Launch odds.</b> The base rate is the share of protocols in the same category that already have a token (older than 180 days, shrunk toward the global rate), adjusted by size relative to the category, by age (odds fall the longer a protocol has sat unlaunched) and by 7-day TVL growth. Odds are capped at 90% and floored at 2%. Calibration test (Brier score, lower is better): on ${meta.validation.brier.n} protocols listed at least two years before the snapshot, where the outcome is whether a token is on record, the model scores ${meta.validation.brier.modelBrier.toFixed(3)} against ${meta.validation.brier.baselineBrier.toFixed(3)} for always guessing the base rate (${(meta.validation.brier.baseRate * 100).toFixed(0)}% of that set already has a token). The model loses this retrospective test and the loss is reported, not hidden: the test population is old protocols that mostly already have tokens, while the odds are built to rank currently pre-token protocols, whose category base rate is near 50%. Shrinking the odds toward the base rate was tried (best shrinkage scores ${meta.validation.brier.shrinkBestBrier.toFixed(3)}) and still does not beat the baseline, so no shrinkage was applied; re-centring the odds on the test set's 77% base rate would beat it on paper but would mis-centre every pre-token row on the board. Treat the odds as a ranking signal for pre-token rows, not as a calibrated probability of the retrospective outcome.</p>
+<p><b>What a launch is worth.</b> ${escHtml(meta.modelMethod)} Each row's implied value is its TVL times its category's multiple, so the number can be re-derived from the two columns. Rank 1 is the highest implied value; expected value (implied &times; launch odds) is shown beside it and is the signal for which protocol to farm first, not the rank. The multiples are fitted on ${meta.peerCount} tokenized peers in kept categories (${meta.peerTotal} protocols in the snapshot record a market cap, but ${meta.peerTotal - meta.peerCount} sit in excluded categories and cannot price a kept row). Held-out validation, deterministic 5-fold splits on those ${meta.peerCount} peers: shrunk category-median median error ${(meta.horseRace.shrunkCatMedian * 100).toFixed(0)}%, global median ${(meta.horseRace.globalMedian * 100).toFixed(0)}%, log-log regression ${(meta.horseRace.logLogOls * 100).toFixed(0)}%, rich regression ${(meta.horseRace.richOls * 100).toFixed(0)}%. The regressions were tested and did not beat the flat multiple, so the board uses the multiple. Second held-out design, walk-forward, at two cuts: multiples fitted on ${meta.validation.walkForward.fitPeers} peers listed before ${meta.validation.walkForward.cut} and tested on ${meta.validation.walkForward.testPeers} listed after (median error ${(meta.validation.walkForward.medianApe * 100).toFixed(0)}%, miss ${meta.validation.walkForward.missMultiple.toFixed(1)}&times;; global median ${(meta.validation.walkForward.globalMedianApe * 100).toFixed(0)}%, miss ${meta.validation.walkForward.globalMissMultiple.toFixed(1)}&times;), and fitted on ${meta.validation.walkForward2.fitPeers} listed before ${meta.validation.walkForward2.cut} and tested on ${meta.validation.walkForward2.testPeers} after (median error ${(meta.validation.walkForward2.medianApe * 100).toFixed(0)}%, miss ${meta.validation.walkForward2.missMultiple.toFixed(1)}&times;; global median ${(meta.validation.walkForward2.globalMedianApe * 100).toFixed(0)}%, miss ${meta.validation.walkForward2.globalMissMultiple.toFixed(1)}&times;). Both cuts tie the global median while the 5-fold on all ${meta.peerCount} peers favours the category multiple — all numbers are reported. Noise control: the same fitted multiples shuffled across categories with a fixed seed miss ${meta.validation.noise.shuffledMissMultiple.toFixed(1)}&times; (median error ${(meta.validation.noise.shuffledMedianApe * 100).toFixed(0)}%), so the test does separate the real model from a broken one. The estimate is a circulating-market-cap equivalent; a launch's fully diluted value is typically higher.</p>
+<p><b>Launch odds.</b> The base rate is the share of protocols in the same category that already have a token (older than 180 days, shrunk toward the global rate), adjusted by size relative to the category and by 7-day TVL growth. Odds are capped at 90% and floored at 2%. The age adjustment v2 used (odds falling the longer a protocol sat unlaunched) was tested and removed: on the retrospective set below it hurt ranking (AUC 0.575 with it, ${meta.validation.brier.auc.toFixed(3)} without) and calibration (Brier 0.254 with it, ${meta.validation.brier.modelBrier.toFixed(3)} without), because age is confounded with time-at-risk — older protocols have simply had longer to launch. Calibration tests (Brier score, lower is better), all on protocols listed at least two years before the snapshot, outcome = token on record: on all ${meta.validation.brier.n} (base rate ${(meta.validation.brier.baseRate * 100).toFixed(0)}% tokenized) the model scores ${meta.validation.brier.modelBrier.toFixed(3)} against ${meta.validation.brier.baselineBrier.toFixed(3)} for always guessing the base rate — the model still loses this retrospective test and the loss is reported, not hidden: the test population is old protocols that mostly already have tokens, while the odds rank currently pre-token protocols, whose category base rate is near 50%. Ranking on that set: AUC ${meta.validation.brier.auc.toFixed(3)}. A second design, time-split: base rates fitted only on ${meta.validation.timeSplit.fitPeers} protocols listed before ${meta.validation.timeSplit.cut}, tested on ${meta.validation.timeSplit.testPeers} listed in 2024 (base rate ${(meta.validation.timeSplit.testBaseRate * 100).toFixed(0)}%): model ${meta.validation.timeSplit.modelBrier.toFixed(3)} vs baseline ${meta.validation.timeSplit.baselineBrier.toFixed(3)} — the model wins on the recent population, with AUC ${meta.validation.timeSplit.auc.toFixed(3)}. Shrinking the odds toward the base rate was tried (best ${meta.validation.brier.shrinkBestBrier.toFixed(3)}) and still loses, so none was applied. Platt recalibration (sigmoid(a + b&middot;logit(p)), a=${meta.validation.brier.plattA}, b=${meta.validation.brier.plattB}) scores ${meta.validation.brier.plattCrossBrier.toFixed(3)} cross-fitted against the same ${meta.validation.brier.baselineBrier.toFixed(3)} baseline — the ranking signal survives recalibration — but the map is not applied to the board: on the 2024 slice the raw odds (${meta.validation.timeSplit.modelBrier.toFixed(3)}) beat the full-set Platt map (${meta.validation.timeSplit.plattBrier.toFixed(3)}), so the map is fitted to an older, higher-base-rate population and would over-shift current pre-token rows. Treat the odds as a ranking signal for pre-token rows, not as a calibrated probability of the retrospective outcome.</p>
 <p><b>Farm plans.</b> Every row carries a 10-step costed plan: concrete steps on the chains where the protocol actually holds TVL, each step naming its own gas cost and time in brackets, plus a cost summary (total gas, total time, transaction count, break-even airdrop value) that is the steps' gas plus the exit transactions plus a 10% buffer — the program re-derives the summary from the steps on every run and refuses to ship if they disagree. Gas figures are rough per-transaction estimates for each chain as of the snapshot week (2026-11-14); they are for comparing plans, not quotes. Verdicts are Farm (odds 25%+, implied value $50M+, and about $200 or less of gas to run the plan), Watch, or Skip; the detail view shows why each row got its verdict (expected value vs plan cost, odds vs the board median, rank).</p>
 <p><b>Self-check.</b> The program checks itself before it writes anything, and the strip at the top of this page shows the result: ${meta.selfCheck.map((c) => escHtml(c.label) + " — " + escHtml(c.detail)).join("; ")}.</p>
 <p><b>Limits.</b> No protocol here has promised a token. TVL is a snapshot, not a guarantee of future use, and a launch's value depends on tokenomics and float that no TVL model can see. This board is research, not financial advice.</p>
@@ -2069,8 +2268,8 @@ Ledger: ${ledger.onBoard.total} on board + ${ledger.offBoard.total} off board = 
 Value model: implied value = TVL x shrunk category-median multiple, fitted on ${model.nPeersWinsorized} tokenized peers in kept categories (${model.nPeers} protocols record a market cap; ${model.nPeers - model.nPeersWinsorized} sit in excluded categories).
 Held-out tests (all computed by the program; same definitions for model and baseline):
 - 5-fold (${model.nPeersWinsorized} peers): shrunk category median ${(model.horseRace.shrunkCatMedian * 100).toFixed(0)}%, global median ${(model.horseRace.globalMedian * 100).toFixed(0)}%, log-log OLS ${(model.horseRace.logLogOls * 100).toFixed(0)}%, rich OLS ${(model.horseRace.richOls * 100).toFixed(0)}%.
-- Walk-forward (fit pre-${validation.walkForward.cut} on ${validation.walkForward.fitPeers} peers, test after on ${validation.walkForward.testPeers}): median error ${(validation.walkForward.medianApe * 100).toFixed(0)}%, miss ${validation.walkForward.missMultiple.toFixed(1)}x; global median ${(validation.walkForward.globalMedianApe * 100).toFixed(0)}%, miss ${validation.walkForward.globalMissMultiple.toFixed(1)}x; shuffled multiples miss ${validation.noise.shuffledMissMultiple.toFixed(1)}x. Thin split (${validation.walkForward.fitPeers}/${validation.walkForward.testPeers}) — the 5-fold is the stabler estimate.
-- Brier (n=${validation.brier.n} protocols listed 2+ years ago; outcome = token on record): model ${validation.brier.modelBrier.toFixed(3)} vs always-guess-base-rate ${validation.brier.baselineBrier.toFixed(3)}. The odds lose this retrospective test and the loss is reported, not hidden: the test set is ${(validation.brier.baseRate * 100).toFixed(0)}% tokenized (old protocols), while the odds rank currently pre-token protocols (category base rate near 50%). Best shrinkage scores ${validation.brier.shrinkBestBrier.toFixed(3)} and still loses, so none was applied.
+- Walk-forward at two cuts (fit pre-${validation.walkForward.cut} on ${validation.walkForward.fitPeers} peers, test after on ${validation.walkForward.testPeers}; fit pre-${validation.walkForward2.cut} on ${validation.walkForward2.fitPeers}, test after on ${validation.walkForward2.testPeers}): median error ${(validation.walkForward.medianApe * 100).toFixed(0)}%/${(validation.walkForward2.medianApe * 100).toFixed(0)}%, miss ${validation.walkForward.missMultiple.toFixed(1)}x/${validation.walkForward2.missMultiple.toFixed(1)}x; global median ${(validation.walkForward.globalMedianApe * 100).toFixed(0)}%/${(validation.walkForward2.globalMedianApe * 100).toFixed(0)}%, miss ${validation.walkForward.globalMissMultiple.toFixed(1)}x/${validation.walkForward2.globalMissMultiple.toFixed(1)}x; shuffled multiples miss ${validation.noise.shuffledMissMultiple.toFixed(1)}x. Both cuts tie the global median — the 5-fold is the stabler estimate.
+- Brier (n=${validation.brier.n} protocols listed 2+ years ago; outcome = token on record): model ${validation.brier.modelBrier.toFixed(3)} vs always-guess-base-rate ${validation.brier.baselineBrier.toFixed(3)}; ranking AUC ${validation.brier.auc.toFixed(3)}. The odds still lose this retrospective test and the loss is reported, not hidden: the test set is ${(validation.brier.baseRate * 100).toFixed(0)}% tokenized (old protocols), while the odds rank currently pre-token protocols (category base rate near 50%). Time-split (base rates from pre-2024 only, test on ${validation.timeSplit.testPeers} 2024 listings): model ${validation.timeSplit.modelBrier.toFixed(3)} vs baseline ${validation.timeSplit.baselineBrier.toFixed(3)} — a win on the recent population. Platt recalibration scores ${validation.brier.plattCrossBrier.toFixed(3)} cross-fitted vs the same baseline but is not applied to the board (it does not transfer to the 2024 slice). Best shrinkage scores ${validation.brier.shrinkBestBrier.toFixed(3)} and still loses, so none was applied.
 Farm plans: 10 steps per row with gas and time each; cost summary (total gas, total time, tx count, break-even) is the steps' sum plus exit plus a 10% buffer, verified per row.
 Self-check: ${selfCheck.length}/${selfCheck.length} gate checks pass (see the method section on the dashboard).
 Determinism: no network, no randomness; two runs byte-identical.
