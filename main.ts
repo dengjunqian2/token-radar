@@ -1927,9 +1927,9 @@ main{max-width:1180px;margin:0 auto;padding:4px 24px 40px}
 .controls input:focus,.controls select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .controls input{flex:1;min-width:180px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th,td{padding:3px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th,td{padding:2px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;user-select:none}
-thead th{position:sticky;top:0;background:var(--panel);z-index:1;padding:3px 10px}
+thead th{position:sticky;top:0;background:var(--panel);z-index:1;padding:2px 10px}
 tbody tr{cursor:pointer}
 tbody tr:nth-child(even){background:#12161d}
 tbody tr:hover{background:#1f242c}
