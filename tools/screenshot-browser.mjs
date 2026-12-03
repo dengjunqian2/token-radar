@@ -46,6 +46,10 @@ const MIME = {
 const board = JSON.parse(await readFile(BOARD, "utf8"));
 const rows = board.rows;
 const top1 = rows[0];
+// The Farm count is read from the board, not hardcoded: v1 had 23 Farm
+// rows, v2 has 25, and a hardcoded "23 of " made the filtered shot time
+// out waiting for a count that no longer exists.
+const farmCount = rows.filter((r) => r.farmVerdict === "Farm").length;
 
 const server = createServer(async (req, res) => {
   const p = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
@@ -97,7 +101,8 @@ await page.evaluate(() => {
   sel.dispatchEvent(new Event("input", { bubbles: true }));
 });
 await page.waitForFunction(
-  () => document.getElementById("count").textContent.startsWith("23 of "),
+  (n) => document.getElementById("count").textContent.startsWith(n + " of "),
+  farmCount,
 );
 await page.waitForTimeout(300);
 await page.screenshot({ path: join(OUT, "filtered.png") });
